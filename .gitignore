@@ -7,3 +7,5 @@ artifacts/
 *.deb
 __pycache__/
 *.pyc
+
+openhc-identity.json

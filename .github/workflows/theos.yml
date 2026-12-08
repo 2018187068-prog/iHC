@@ -5,11 +5,13 @@ on:
     paths:
       - 'src/**'
       - 'scripts/scan-demo-dpkg-deb.sh'
+      - 'scripts/test-demo-device-qr.m'
       - '.github/workflows/theos.yml'
   pull_request:
     paths:
       - 'src/**'
       - 'scripts/scan-demo-dpkg-deb.sh'
+      - 'scripts/test-demo-device-qr.m'
       - '.github/workflows/theos.yml'
   workflow_dispatch:
 
@@ -23,6 +25,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify identity parsing and QR encoding
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun clang -Wall -Wextra -Werror -Isrc/scan-ui \
+            -c src/scan-ui/ScanQRBitmap.c -o "$RUNNER_TEMP/scan-qr.o"
+          xcrun clang -Wall -Wextra -Werror \
+            -c src/scan-ui/vendor/qrcodegen/qrcodegen.c -o "$RUNNER_TEMP/qrcodegen.o"
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror -framework Foundation -framework CoreFoundation -Isrc/scan-ui \
+            scripts/test-demo-device-qr.m src/scan-ui/DemoDeviceQRCode.m \
+            "$RUNNER_TEMP/scan-qr.o" "$RUNNER_TEMP/qrcodegen.o" -o "$RUNNER_TEMP/test-demo-device-qr"
+          "$RUNNER_TEMP/test-demo-device-qr"
       - name: Set up Theos and ad hoc signing
         shell: bash
         run: |
@@ -67,6 +81,7 @@ jobs:
             ldid -h "$path" 2>&1 | grep CodeDirectory
           done
           plutil -lint "$audit_tree/var/jb/Applications/OpenHCDemo.app/Info.plist"
+          test -z "$(find "$audit_tree" -name openhc-identity.json)"
           (cd artifacts && shasum -a 256 ./*.deb > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:

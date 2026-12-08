@@ -1,8 +1,8 @@
 Package: com.gcbond.openhc-demo
 Name: OpenHC Demo
-Version: 0.2.0
+Version: 0.3.0
 Architecture: iphoneos-arm64
-Description: OpenHC iPad demo with simulated Start/Stop and QR display.
+Description: OpenHC iPad demo with local device identity and QR display.
 Maintainer: OpenHC
 Section: Development
 Depends: firmware (>= 15.0)

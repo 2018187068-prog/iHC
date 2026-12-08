@@ -1,12 +1,15 @@
 #import "DemoSessionViewController.h"
+#import "DemoDeviceQRCode.h"
 #import "ScanQRCode.h"
+#include "../scan-demo/ScanLocalControllerIdentity.h"
 #import <QuartzCore/QuartzCore.h>
+#include <stdlib.h>
 
 @implementation DemoSessionViewController {
     UILabel *_statusLabel;
     UIImageView *_qrView;
     UIButton *_sessionButton;
-    BOOL _running;
+    NSString *_sessionPIN;
 }
 
 - (void)viewDidLoad {
@@ -68,32 +71,48 @@
 }
 
 - (void)showIdle {
-    _running = NO;
+    _sessionPIN = nil;
     _qrView.image = nil;
     _qrView.accessibilityLabel = @"二维码区域为空";
-    _statusLabel.text = @"点击 Start 生成模拟会话二维码。";
+    _statusLabel.text = @"点击 Start 读取本机信息并生成二维码。";
     UIButtonConfiguration *configuration = _sessionButton.configuration;
     configuration.title = @"Start";
     _sessionButton.configuration = configuration;
 }
 
+- (NSString *)startSession {
+    NSURL *documents = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory
+        inDomains:NSUserDomainMask].firstObject;
+    NSURL *identityURL = [documents URLByAppendingPathComponent:@"openhc-identity.json"];
+    NSFileHandle *file = identityURL ? [NSFileHandle fileHandleForReadingFromURL:identityURL error:NULL] : nil;
+    if (!file) return @"请在文件 App 的 OpenHC Demo 文件夹中放入身份配置。";
+    NSData *data = [file readDataUpToLength:4097 error:NULL];
+    [file closeFile];
+    NSDictionary<NSString *, NSString *> *host = OHCParseDemoHost(data);
+    if (!host) return @"身份配置无效，请检查设备名称、车型和版本。";
+
+    uint8_t address[6];
+    if (!ohc_owner_read_local_bd_addr(address)) return @"当前 App 无法读取本机蓝牙地址。";
+
+    NSString *pin = [NSString stringWithFormat:@"%06u", (unsigned)arc4random_uniform(1000000)];
+    NSString *payload = OHCDemoDevicePayload(host, address, pin);
+    UIImage *image = payload ? OHCScanQRCode(payload, 5, NULL) : nil;
+    if (!image) return @"生成二维码失败，请检查身份配置。";
+
+    _sessionPIN = pin;
+    _qrView.image = image;
+    _qrView.accessibilityLabel = @"设备二维码";
+    UIButtonConfiguration *configuration = _sessionButton.configuration;
+    configuration.title = @"Stop";
+    _sessionButton.configuration = configuration;
+    return @"设备二维码已生成，供界面验证。";
+}
+
 - (void)sessionTapped {
-    if (_running) {
+    if (_sessionPIN) {
         [self showIdle];
     } else {
-        NSString *payload = [@"OpenHC Demo session: " stringByAppendingString:NSUUID.UUID.UUIDString];
-        UIImage *image = OHCScanQRCode(payload, 5, NULL);
-        if (!image) {
-            _statusLabel.text = @"生成二维码失败，请重试。";
-        } else {
-            _running = YES;
-            _qrView.image = image;
-            _qrView.accessibilityLabel = @"模拟会话二维码";
-            _statusLabel.text = @"模拟会话已启动，二维码仅供演示。";
-            UIButtonConfiguration *configuration = _sessionButton.configuration;
-            configuration.title = @"Stop";
-            _sessionButton.configuration = configuration;
-        }
+        _statusLabel.text = [self startSession];
     }
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, _statusLabel.text);
 }
