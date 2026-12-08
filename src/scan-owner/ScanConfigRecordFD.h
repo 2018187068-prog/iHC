@@ -1,7 +1,7 @@
 #ifndef OHC_SCAN_CONFIG_RECORD_FD_H
 #define OHC_SCAN_CONFIG_RECORD_FD_H
 
-#include "../fe35-control-bridge.h"
+#include "../../theos/fe35-control-bridge.h"
 #include <errno.h>
 #include <sys/socket.h>
 #include <unistd.h>

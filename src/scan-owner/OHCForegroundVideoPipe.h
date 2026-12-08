@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-#import "../OHCAppleVideoSink.h"
+#import "../../theos/OHCAppleVideoSink.h"
 #include "ScanVideoChannel.h"
 NS_ASSUME_NONNULL_BEGIN
 typedef BOOL (^OHCVideoPumpAuthorization)(uint64_t generation,int64_t absoluteDeadline);

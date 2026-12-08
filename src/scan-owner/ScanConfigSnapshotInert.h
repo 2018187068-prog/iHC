@@ -2,7 +2,7 @@
 #define OHC_SCAN_CONFIG_SNAPSHOT_INERT_H
 
 #include "ScanNativeRecoveryCandidate.h"
-#include "../fe35-control-bridge.h"
+#include "../../theos/fe35-control-bridge.h"
 
 /* Offline transaction model, not linked into deployment. Only the independent
  * provisioner holds this storage; guard/owner supply bounded, exclusively held

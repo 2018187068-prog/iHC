@@ -1,13 +1,15 @@
-name: Theos bridge check
+name: Theos demo
 
 on:
   push:
     paths:
-      - 'theos/**'
+      - 'src/**'
+      - 'scripts/scan-demo-dpkg-deb.sh'
       - '.github/workflows/theos.yml'
   pull_request:
     paths:
-      - 'theos/**'
+      - 'src/**'
+      - 'scripts/scan-demo-dpkg-deb.sh'
       - '.github/workflows/theos.yml'
   workflow_dispatch:
 
@@ -15,43 +17,59 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  package:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check out the OpenHC bridge source
-        uses: actions/checkout@v4
-        with:
-          repository: 2018187068-prog/OpenHC-iPad
-          ref: 291e1d45b496efde9eab3e87425e3c3ef27b9616
-          path: upstream
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-      - name: Build OpenHCBridge for iOS arm64
-        working-directory: upstream
+      - name: Set up Theos and ad hoc signing
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/build-crypto-backend.sh
-          bash scripts/build-dmsdp-adapter.sh
-          gradle :bridge:linkReleaseFrameworkIosArm64 --no-daemon --stacktrace
-          mkdir -p ../artifacts/iosArm64
-          cp -R bridge/build/bin/iosArm64/releaseFramework/OpenHCBridge.framework ../artifacts/iosArm64/
-      - name: Set up Theos
-        shell: bash
-        run: |
-          set -euo pipefail
-          brew install ldid
+          brew install ldid dpkg
           git clone --depth 1 --recurse-submodules https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
-      - name: Build the iHC bridge check
+      - name: Build and ad hoc sign the app and helper tools
         shell: bash
-        run: make -C theos FINALPACKAGE=1 TARGET_CODESIGN=ldid TARGET_CODESIGN_FLAGS=-S
+        run: |
+          set -euo pipefail
+          make -C src/scan-demo package FINALPACKAGE=1 TARGET_CODESIGN=ldid TARGET_CODESIGN_FLAGS=-S
+          make -C src/scan-owner package FINALPACKAGE=1 TARGET_CODESIGN=ldid TARGET_CODESIGN_FLAGS=-S
+      - name: Assemble and verify the installable DEB
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=(src/scan-demo/packages/*.deb)
+          owner=(src/scan-owner/packages/*.deb)
+          test "${#app[@]}" -eq 1 && test -f "${app[0]}"
+          test "${#owner[@]}" -eq 1 && test -f "${owner[0]}"
+          demo_tree="$RUNNER_TEMP/demo-tree"
+          owner_tree="$RUNNER_TEMP/owner-tree"
+          dpkg-deb -R "${app[0]}" "$demo_tree"
+          dpkg-deb -x "${owner[0]}" "$owner_tree"
+          mkdir -p "$demo_tree/var/jb/usr/libexec" artifacts
+          cp -R "$owner_tree/var/jb/usr/libexec/openhc-owner-inert" "$demo_tree/var/jb/usr/libexec/"
+          package="artifacts/$(basename "${app[0]}")"
+          dpkg-deb --build --root-owner-group -Zxz "$demo_tree" "$package"
+          test "$(dpkg-deb -f "$package" Architecture)" = iphoneos-arm64
+          audit_tree="$RUNNER_TEMP/audit-tree"
+          dpkg-deb -x "$package" "$audit_tree"
+          for binary in \
+            Applications/OpenHCDemo.app/OpenHCDemo \
+            usr/libexec/openhc-owner-inert/openhc-scan-broker \
+            usr/libexec/openhc-owner-inert/openhc-scan-guard \
+            usr/libexec/openhc-owner-inert/openhc-scan-preflight; do
+            path="$audit_tree/var/jb/$binary"
+            test -x "$path"
+            xcrun lipo -verify_arch arm64 "$path"
+            xcrun vtool -show-build "$path" | grep -E '^[[:space:]]+platform IOS$'
+            ldid -h "$path" 2>&1 | grep CodeDirectory
+          done
+          plutil -lint "$audit_tree/var/jb/Applications/OpenHCDemo.app/Info.plist"
+          (cd artifacts && shasum -a 256 ./*.deb > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenHCDemo-rootless
+          path: artifacts/
+          if-no-files-found: error

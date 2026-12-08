@@ -1,7 +1,7 @@
 #import "ScanOwnerConfiguration.h"
 #import "ScanProcessLeaseAdapter.h"
 #import "OHCForegroundVideoPipe.h"
-#import "../OHCAppleSpeakerSink.h"
+#import "../../theos/OHCAppleSpeakerSink.h"
 #include <string.h>
 #include <unistd.h>
 OHCScanOwnerRuntime *ohc_owner_assemble(ohc_native_authority *a,int control,int media,int lease) {

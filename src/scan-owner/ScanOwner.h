@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "../fe35-control-bridge.h"
+#include "../../theos/fe35-control-bridge.h"
 
 /* Internal API, never a wire structure. All calls/effects serialized on one
  * owner executor. Effect handlers must not re-enter. Lease effects adapt Trial

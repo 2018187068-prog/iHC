@@ -3,8 +3,8 @@
 #include "ScanOwner.h"
 #import "ScanLeaseAdapter.h"
 #include "ScanOwnerOriginal.h"
-#import "../Fe36AuthTransport.h"
-#import "../NearbyWifiTransport.h"
+#import "../../theos/Fe36AuthTransport.h"
+#import "../../theos/NearbyWifiTransport.h"
 NS_ASSUME_NONNULL_BEGIN
 @class OHCAppleVideoSink;
 @class OHCAppleSpeakerSink;

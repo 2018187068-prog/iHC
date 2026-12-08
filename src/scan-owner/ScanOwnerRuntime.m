@@ -1,6 +1,6 @@
-#import "../OHCAppleSpeakerSink.h"
+#import "../../theos/OHCAppleSpeakerSink.h"
 #import "ScanOwnerRuntime.h"
-#import "../OHCAppleVideoSink.h"
+#import "../../theos/OHCAppleVideoSink.h"
 #include "ScanReceiverViewState.h"
 #include <fcntl.h>
 #include <sys/socket.h>

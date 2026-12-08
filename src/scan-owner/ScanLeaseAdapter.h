@@ -1,5 +1,5 @@
 #import <Foundation/Foundation.h>
-#include "../fe35-control-bridge.h"
+#include "../../theos/fe35-control-bridge.h"
 NS_ASSUME_NONNULL_BEGIN
 /* Internal Trial arm/takeover/restore seam. No UI path or guard-truth input.
  * All methods are asynchronous, ordered by the caller's owner executor. */
