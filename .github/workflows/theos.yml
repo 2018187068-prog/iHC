@@ -1,0 +1,57 @@
+name: Theos bridge check
+
+on:
+  push:
+    paths:
+      - 'theos/**'
+      - '.github/workflows/theos.yml'
+  pull_request:
+    paths:
+      - 'theos/**'
+      - '.github/workflows/theos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the OpenHC bridge source
+        uses: actions/checkout@v4
+        with:
+          repository: 2018187068-prog/OpenHC-iPad
+          ref: 291e1d45b496efde9eab3e87425e3c3ef27b9616
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build OpenHCBridge for iOS arm64
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-crypto-backend.sh
+          bash scripts/build-dmsdp-adapter.sh
+          gradle :bridge:linkReleaseFrameworkIosArm64 --no-daemon --stacktrace
+          mkdir -p ../artifacts/iosArm64
+          cp -R bridge/build/bin/iosArm64/releaseFramework/OpenHCBridge.framework ../artifacts/iosArm64/
+      - name: Set up Theos
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid
+          git clone --depth 1 --recurse-submodules https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+      - name: Build the iHC bridge check
+        shell: bash
+        run: make -C theos FINALPACKAGE=1 TARGET_CODESIGN=ldid TARGET_CODESIGN_FLAGS=-S
