@@ -1,0 +1,9 @@
+*.pem
+private.pem
+!/keys/public.pem
+!/src/mach-receipt-candidate/ReceiptIdentityRelease02.pem
+artifacts/
+*.ipa
+*.deb
+__pycache__/
+*.pyc

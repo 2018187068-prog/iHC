@@ -1,0 +1,12 @@
+#include "ScanForegroundAdmission.h"
+#include <errno.h>
+#include <poll.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+static bool fullwrite(int fd,const void *p,size_t n) { const char *b=p; while(n){ssize_t r=send(fd,b,n,0);if(r<0&&errno==EINTR)continue;if(r<=0)return false;b+=r;n-=(size_t)r;}return true; }
+static bool fullread(int fd,void *p,size_t n,int64_t deadline) { char *b=p;while(n){struct pollfd f={fd,POLLIN,0};int ms=(int)(deadline);int r;do r=poll(&f,1,ms);while(r<0&&errno==EINTR);if(r<=0||!(f.revents&POLLIN))return false;ssize_t z=recv(fd,b,n,0);if(z<0&&errno==EINTR)continue;if(z<=0)return false;b+=z;n-=(size_t)z;}return true; }
+bool ohc_admission_pin_valid(const ohc_admission_pin *p,int64_t now) { return p&&p->version==OHC_ADMISSION_VERSION&&p->size==sizeof(*p)&&p->attempt&&p->nonce&&now>=0&&now<p->deadline&&ohc_guard_incarnation_valid(p->incarnation)&&p->binding.launch.deadline==p->deadline&&p->binding.launch.generation==p->attempt; }
+bool ohc_admission_send_active(int fd,const ohc_admission_pin *p,const ohc_native_candidate *s,const ohc_native_sample *o,int64_t now) { if(fd<0||!ohc_admission_pin_valid(p,now)||!s||s->state!=OHC_N_ACTIVE||s->revoked||!o||o->fence!=OHC_N_FENCE_ARMED||o->original!=OHC_N_CHILD_RUNNING||!ohc_native_sample_matches(o,&p->binding,p->incarnation,o->query)||!ohc_native_bindings_equal(&s->binding,&p->binding)||memcmp(s->guard_incarnation,p->incarnation,16))return false;ohc_admission_frame f={.version=OHC_ADMISSION_VERSION,.size=sizeof(f),.attempt=p->attempt,.deadline=p->deadline,.binding=p->binding,.nonce=p->nonce,.sequence=1};memcpy(f.incarnation,p->incarnation,16);return fullwrite(fd,&f,sizeof(f)); }
+bool ohc_admission_receiver_init(ohc_admission_receiver *r,const ohc_admission_pin *p,int64_t now) { if(!r||!ohc_admission_pin_valid(p,now))return false;memset(r,0,sizeof(*r));r->pin=*p;return true; }
+bool ohc_admission_receive(ohc_admission_receiver *r,int fd,int64_t now,bool revoked) { if(!r||fd<0||r->consumed||r->revoked||revoked||!ohc_admission_pin_valid(&r->pin,now))return false;ohc_admission_frame f;if(!fullread(fd,&f,sizeof(f),r->pin.deadline-now>2147483?2147483647:(r->pin.deadline-now)*1000))return false;r->consumed=true;return f.version==OHC_ADMISSION_VERSION&&f.size==sizeof(f)&&f.sequence==1&&!f.reserved&&f.attempt==r->pin.attempt&&f.deadline==r->pin.deadline&&f.nonce==r->pin.nonce&&!memcmp(f.incarnation,r->pin.incarnation,16)&&ohc_native_bindings_equal(&f.binding,&r->pin.binding)&&now<r->pin.deadline; }
