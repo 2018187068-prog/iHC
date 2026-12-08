@@ -62,7 +62,7 @@ jobs:
             usr/libexec/openhc-owner-inert/openhc-scan-preflight; do
             path="$audit_tree/var/jb/$binary"
             test -x "$path"
-            xcrun lipo -verify_arch arm64 "$path"
+            xcrun lipo "$path" -verify_arch arm64
             xcrun vtool -show-build "$path" | grep -E '^[[:space:]]+platform IOS$'
             ldid -h "$path" 2>&1 | grep CodeDirectory
           done
